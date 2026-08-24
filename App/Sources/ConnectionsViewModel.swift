@@ -387,7 +387,14 @@ final class ConnectionsViewModel: ObservableObject {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    // See the identical guard in `ConnectionsTable.csvEscape` — neutralizes
+    // CSV/formula injection (CWE-1236) from attacker-influenceable fields
+    // like a process or user name.
     private static func csvEscape(_ s: String) -> String {
+        var s = s
+        if let first = s.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) {
+            s = "'" + s
+        }
         guard s.contains(",") || s.contains("\"") || s.contains("\n") else { return s }
         return "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }

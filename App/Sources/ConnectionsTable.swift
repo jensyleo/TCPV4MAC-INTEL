@@ -454,7 +454,16 @@ struct ConnectionsTable: NSViewRepresentable {
             }
         }
 
+        // A process/user name is attacker-influenceable (any process can set its
+        // own name) and this CSV is meant to be opened in Excel/Numbers — a name
+        // starting with `=`, `+`, `-`, `@`, tab, or CR would otherwise be
+        // interpreted as a formula there (CWE-1236). Prefixing with `'` neutralizes
+        // that while staying valid, readable CSV.
         private static func csvEscape(_ s: String) -> String {
+            var s = s
+            if let first = s.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) {
+                s = "'" + s
+            }
             guard s.contains(",") || s.contains("\"") || s.contains("\n") else { return s }
             return "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
