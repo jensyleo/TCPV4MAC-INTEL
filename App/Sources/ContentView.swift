@@ -32,10 +32,20 @@ struct ContentView: View {
     @State private var showLegend = false
     @State private var showAdminSheet = false
     @State private var resetToken = 0
+    @State private var toolbarController = TCPV4MACToolbarController()
+    private let searchCoordinator: SearchFieldCoordinator
     @AppStorage("showInspector") private var showInspector = true
     @AppStorage(SettingsKey.appearance) private var appearance = AppAppearance.system.rawValue
     @AppStorage(SettingsKey.showProcessIcons) private var showProcessIcons = true
     @AppStorage(SettingsKey.autoRefreshOnLaunch) private var autoRefreshOnLaunch = true
+
+    init(model: ConnectionsViewModel) {
+        self.model = model
+        searchCoordinator = SearchFieldCoordinator(
+            getText: { model.searchText },
+            setText: { model.searchText = $0 }
+        )
+    }
 
     /// Rows shown: search-filtered snapshot (the native table sorts internally).
     private var rows: [Connection] { model.visibleConnections }
@@ -115,82 +125,11 @@ struct ContentView: View {
         .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
         .onExitCommand { clearFiltersAndSearch() }
         .onChange(of: selection) { newValue in model.setSelection(newValue) }
-        .searchable(text: $model.searchText, placement: .toolbar, prompt: "Search process, IP, port, PID…")
-        .toolbar {
-            ToolbarItemGroup {
-                Button {
-                    model.togglePause()
-                } label: {
-                    Label(model.isPaused ? "Resume" : "Pause",
-                          systemImage: model.isPaused ? "play.fill" : "pause.fill")
-                }
-                .help(model.isPaused ? "Resume auto-refresh" : "Pause auto-refresh")
-
-                Button {
-                    model.refreshNow()
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                }
-                .help("Refresh now")
-
-                Picker("Refresh rate", selection: $model.interval) {
-                    ForEach(RefreshInterval.allCases, id: \.self) { rate in
-                        Text(rate.displayName).tag(rate)
-                    }
-                }
-                .pickerStyle(.menu)
-                .help("Auto-refresh interval")
-
-                filterMenu
-                columnsMenu
-
-                if model.filter.isActive || !model.searchText.isEmpty {
-                    Button(role: .cancel) {
-                        clearFiltersAndSearch()
-                    } label: {
-                        Label("Clear", systemImage: "xmark.circle")
-                    }
-                    .help("Clear search and filters")
-                }
-
-                Button {
-                    showLegend.toggle()
-                } label: {
-                    Label("Legend", systemImage: "paintpalette")
-                }
-                .help("Color legend")
-                .popover(isPresented: $showLegend, arrowEdge: .bottom) { legend }
-
-                Button {
-                    showInspector.toggle()
-                } label: {
-                    Label("Inspector", systemImage: "sidebar.right")
-                }
-                .help("Toggle inspector")
-
-                Button {
-                    exportCSV()
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                }
-                .help("Export all connections to CSV")
-
-                Menu {
-                    if getuid() != 0 {
-                        Button("Run as Administrator…") {
-                            showAdminSheet = true
-                        }
-                    }
-                    Divider()
-                    Button("Uninstall TCPV4MAC…", role: .destructive) {
-                        Uninstaller.confirmAndUninstall()
-                    }
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
-                }
-                .help("More actions")
-            }
-        }
+        .popover(isPresented: $showLegend, arrowEdge: .bottom) { legend }
+        .background(
+            ToolbarHost(actions: toolbarActions, controller: toolbarController,
+                        searchCoordinator: searchCoordinator)
+        )
         .task {
             model.start()
             if !autoRefreshOnLaunch { model.setPaused(true) }
@@ -225,57 +164,109 @@ struct ContentView: View {
         .padding(.vertical, 6)
     }
 
-    // Top-level toolbar menu (not nested) — nesting a Menu inside the ⋯ Menu made
-    // SwiftUI close it on hover. This mirrors the working filter menu.
-    private var columnsMenu: some View {
-        Menu {
-            ForEach(ConnectionsTable.columns.filter { $0.id != "icon" }, id: \.id) { col in
-                Toggle(col.title, isOn: Binding(
-                    get: { !model.isColumnHidden(col.id) },
-                    set: { model.setColumn(col.id, hidden: !$0) }
-                ))
-            }
-            Divider()
-            Button("Show All Columns") { model.showAllColumns() }
-                .disabled(model.hiddenColumns.isEmpty)
-            Button("Restore Default View") { resetToken += 1 }
-                .help("Restore default column order, width, visibility and sort")
-        } label: {
-            Label("Columns", systemImage: "tablecells")
-        }
-        .menuStyle(.borderlessButton)
-        .help("Show or hide columns")
+    /// Every toolbar item declared by this view, in default order — kept as
+    /// a plain array so `TCPV4MACToolbarController` can reconcile it against
+    /// the real, user-customizable `NSToolbar` (see `ToolbarAction`'s own
+    /// doc comment for why this bridges to AppKit directly).
+    private var toolbarActions: [ToolbarAction] {
+        [
+            ToolbarAction(id: "inspector", title: "Inspector", systemImage: "sidebar.right",
+                          help: "Toggle inspector", kind: .button { showInspector.toggle() }),
+            ToolbarAction(id: "pause", title: model.isPaused ? "Resume" : "Pause",
+                          systemImage: model.isPaused ? "play.fill" : "pause.fill",
+                          help: model.isPaused ? "Resume auto-refresh" : "Pause auto-refresh",
+                          kind: .button { model.togglePause() }),
+            ToolbarAction(id: "refresh", title: "Refresh", systemImage: "arrow.clockwise",
+                          help: "Refresh now", kind: .button { model.refreshNow() }),
+            ToolbarAction(id: "rate", title: model.interval.displayName, systemImage: "timer",
+                          help: "Auto-refresh interval", kind: .menu(refreshRateMenu)),
+            ToolbarAction(id: "filter", title: "Filter",
+                          systemImage: model.filter.isActive
+                              ? "line.3.horizontal.decrease.circle.fill"
+                              : "line.3.horizontal.decrease.circle",
+                          help: "Filter connections", kind: .menu(filterMenu)),
+            ToolbarAction(id: "columns", title: "Columns", systemImage: "tablecells",
+                          help: "Show or hide columns", kind: .menu(columnsMenu)),
+            ToolbarAction(id: "clear", title: "Clear", systemImage: "xmark.circle",
+                          isEnabled: model.filter.isActive || !model.searchText.isEmpty,
+                          help: "Clear search and filters", kind: .button { clearFiltersAndSearch() }),
+            ToolbarAction(id: "export", title: "Export", systemImage: "square.and.arrow.up",
+                          help: "Export all connections to CSV", kind: .button { exportCSV() }),
+            ToolbarAction(id: "legend", title: "Legend", systemImage: "paintpalette",
+                          help: "Color legend", kind: .button { showLegend.toggle() }),
+            ToolbarAction(id: "more", title: "More", systemImage: "ellipsis.circle",
+                          help: "More actions", kind: .menu(moreMenu)),
+        ]
     }
 
-    private var filterMenu: some View {
-        Menu {
-            Section("IP version") {
-                Toggle("IPv4", isOn: $model.filter.ipv4)
-                Toggle("IPv6", isOn: $model.filter.ipv6)
-            }
-            Section("Protocol") {
-                Toggle("TCP", isOn: $model.filter.tcp)
-                Toggle("UDP", isOn: $model.filter.udp)
-            }
-            Section("State") {
-                Toggle("Listening", isOn: $model.filter.listening)
-                Toggle("Established", isOn: $model.filter.established)
-                Toggle("Other", isOn: $model.filter.otherState)
-            }
-            Section("Scope") {
-                Toggle("Loopback", isOn: $model.filter.loopback)
-                Toggle("External", isOn: $model.filter.external)
-            }
-            Divider()
-            Button("Reset filters") { model.filter.reset() }
-                .disabled(!model.filter.isActive)
-        } label: {
-            Label("Filter", systemImage: model.filter.isActive
-                  ? "line.3.horizontal.decrease.circle.fill"
-                  : "line.3.horizontal.decrease.circle")
+    private func refreshRateMenu() -> NSMenu {
+        let menu = NSMenu()
+        for rate in RefreshInterval.allCases {
+            menu.addItem(ClosureMenuItem(title: rate.displayName, state: rate == model.interval ? .on : .off) {
+                model.interval = rate
+            })
         }
-        .menuStyle(.borderlessButton)
-        .help("Filter connections")
+        return menu
+    }
+
+    private func filterMenu() -> NSMenu {
+        let menu = NSMenu()
+        func section(_ title: String, _ items: [(String, Binding<Bool>)]) {
+            let header = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+            for (label, binding) in items {
+                menu.addItem(ClosureMenuItem(title: label, state: binding.wrappedValue ? .on : .off) {
+                    binding.wrappedValue.toggle()
+                })
+            }
+        }
+        section("IP version", [("IPv4", $model.filter.ipv4), ("IPv6", $model.filter.ipv6)])
+        menu.addItem(.separator())
+        section("Protocol", [("TCP", $model.filter.tcp), ("UDP", $model.filter.udp)])
+        menu.addItem(.separator())
+        section("State", [("Listening", $model.filter.listening),
+                           ("Established", $model.filter.established),
+                           ("Other", $model.filter.otherState)])
+        menu.addItem(.separator())
+        section("Scope", [("Loopback", $model.filter.loopback), ("External", $model.filter.external)])
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem(title: "Reset filters", isEnabled: model.filter.isActive) {
+            model.filter.reset()
+        })
+        return menu
+    }
+
+    private func columnsMenu() -> NSMenu {
+        let menu = NSMenu()
+        for col in ConnectionsTable.columns where col.id != "icon" {
+            let hidden = model.isColumnHidden(col.id)
+            menu.addItem(ClosureMenuItem(title: col.title, state: hidden ? .off : .on) {
+                model.setColumn(col.id, hidden: !hidden)
+            })
+        }
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem(title: "Show All Columns", isEnabled: !model.hiddenColumns.isEmpty) {
+            model.showAllColumns()
+        })
+        menu.addItem(ClosureMenuItem(title: "Restore Default View") {
+            resetToken += 1
+        })
+        return menu
+    }
+
+    private func moreMenu() -> NSMenu {
+        let menu = NSMenu()
+        if getuid() != 0 {
+            menu.addItem(ClosureMenuItem(title: "Run as Administrator…") {
+                showAdminSheet = true
+            })
+            menu.addItem(.separator())
+        }
+        menu.addItem(ClosureMenuItem(title: "Uninstall TCPV4MAC…") {
+            Uninstaller.confirmAndUninstall()
+        })
+        return menu
     }
 
     private var legend: some View {
