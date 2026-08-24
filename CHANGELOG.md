@@ -11,6 +11,21 @@ architecture differs.
 
 ## [Unreleased]
 
+### Added — 2026-08-24 · Customizable toolbar
+- Ported upstream's AppKit-based toolbar bridge (`TCPV4MACToolbar.swift`):
+  ⌘-drag to reorder, right-click "Customize Toolbar…" to show/hide, order
+  persists on relaunch. Adapted `ContentView`'s toolbar wiring for this
+  fork's `ObservableObject`-based view model and manual side-panel
+  inspector (instead of `@Observable` / `.inspector()`, both macOS 14+).
+- Refresh-rate toolbar item now shows a timer icon.
+
+### Fixed — 2026-08-24 · Security fixes ported from upstream
+- CWE-78 (shell injection): `SudoRelaunch`'s executable path is now passed
+  as bash's positional `$0` argument instead of being interpolated into the
+  script string.
+- CWE-1236 (CSV formula injection): process/user names starting with `=`,
+  `+`, `-`, `@`, tab, or CR are now prefixed with `'` in CSV exports.
+
 ### Added — 2026-07-16 · External dashboard card
 - Added an **External** card to the dashboard (last card, right beside
   **Loopback**), mirroring the IPv4/IPv6 and TCP/UDP two-way switch cards.
