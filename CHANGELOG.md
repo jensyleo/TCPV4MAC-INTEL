@@ -11,6 +11,8 @@ architecture differs.
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-08-24
+
 ### Added — 2026-08-24 · Customizable toolbar
 - Ported upstream's AppKit-based toolbar bridge (`TCPV4MACToolbar.swift`):
   ⌘-drag to reorder, right-click "Customize Toolbar…" to show/hide, order
