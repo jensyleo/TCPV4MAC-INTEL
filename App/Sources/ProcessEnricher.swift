@@ -75,6 +75,17 @@ final class ProcessEnricher {
         return value
     }
 
+    /// Drops cache entries for pids/paths no longer present in the current
+    /// snapshot. Without this, `bundleIDCache` — keyed by pid, a value the
+    /// kernel reuses — would keep returning a *stale, wrong* bundle id for a
+    /// reused pid once some other process happens to take it over, and both
+    /// caches would otherwise grow for the app's entire (intentionally
+    /// long-running) session. Call once per refresh tick with the live set.
+    func prune(livePIDs: Set<Int>, livePaths: Set<String>) {
+        bundleIDCache = bundleIDCache.filter { livePIDs.contains($0.key) }
+        iconCache = iconCache.filter { livePaths.contains($0.key) }
+    }
+
     func architecture(forPID pid: Int) -> String? {
         guard let app = NSRunningApplication(processIdentifier: pid_t(pid)) else { return nil }
         switch app.executableArchitecture {

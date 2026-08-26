@@ -339,6 +339,14 @@ final class ConnectionsViewModel: ObservableObject {
         cpuSampleByPID = cpuSampleByPID.filter { pids.contains($0.key) }
         metricsByPID = metrics
         cpuByPID = cpu
+
+        // Same reasoning as `cpuSampleByPID` above: without pruning, these
+        // caches grow for the app's entire (intentionally long-running)
+        // session, and `enricher`'s pid-keyed cache would go stale for a
+        // reused pid.
+        let paths = Set(current.compactMap(\.executablePath))
+        signatureCache = signatureCache.filter { paths.contains($0.key) }
+        enricher.prune(livePIDs: pids, livePaths: paths)
     }
 
     func cpuValue(for c: Connection) -> Double? { cpuByPID[c.pid] }

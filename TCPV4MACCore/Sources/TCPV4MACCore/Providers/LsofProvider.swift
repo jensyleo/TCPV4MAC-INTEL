@@ -65,10 +65,25 @@ public struct LsofProvider: ConnectionProvider {
                     return
                 }
 
-                // Drain stdout before waiting to avoid a full-pipe deadlock on
-                // large connection counts.
-                let outData = stdout.fileHandleForReading.readDataToEndOfFile()
-                let errData = stderr.fileHandleForReading.readDataToEndOfFile()
+                // Drain stdout and stderr concurrently, not sequentially: if
+                // lsof writes enough to stderr (e.g. many permission-denied
+                // warnings) to fill its pipe buffer before stdout closes,
+                // reading stdout first would block forever waiting for lsof
+                // to unblock on a full stderr pipe it can't write to yet.
+                let group = DispatchGroup()
+                var outData = Data()
+                var errData = Data()
+                group.enter()
+                DispatchQueue.global(qos: .userInitiated).async {
+                    outData = stdout.fileHandleForReading.readDataToEndOfFile()
+                    group.leave()
+                }
+                group.enter()
+                DispatchQueue.global(qos: .userInitiated).async {
+                    errData = stderr.fileHandleForReading.readDataToEndOfFile()
+                    group.leave()
+                }
+                group.wait()
                 process.waitUntilExit()
 
                 guard let text = String(data: outData, encoding: .utf8) else {

@@ -11,6 +11,15 @@ architecture differs.
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-08-25 — Ported from upstream
+
+### Fixed
+- **Pipe deadlock (latent)** in `lsof` invocation: stdout and stderr are now drained concurrently instead of sequentially, removing a scenario where a full stderr pipe (e.g. many permission-denied warnings) could block the app from ever reading stdout.
+- **Stale bundle ID for reused PIDs**: the process-enrichment cache keyed by PID is now pruned every refresh tick against the live PID set, so a PID recycled by the kernel to a different process no longer shows the previous process's cached bundle identifier.
+
+### Changed
+- Icon, bundle ID, and code-signature caches are now pruned every refresh tick against the live snapshot instead of growing unbounded for the app's entire session.
+
 ## [1.2.0] — 2026-08-24
 
 ### Added — 2026-08-24 · Customizable toolbar
