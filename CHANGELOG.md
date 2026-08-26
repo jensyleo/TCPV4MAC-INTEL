@@ -19,6 +19,10 @@ architecture differs.
 
 ### Changed
 - Icon, bundle ID, and code-signature caches are now pruned every refresh tick against the live snapshot instead of growing unbounded for the app's entire session.
+- Adapted the concurrent stdout/stderr drain in `LsofProvider` to use a
+  small reference-type box instead of captured `var`s, avoiding a Swift 5
+  "mutation of captured var in concurrently-executing code" warning that
+  this fork's Swift 5 language mode surfaces (upstream targets Swift 6).
 
 ## [1.2.0] — 2026-08-24
 

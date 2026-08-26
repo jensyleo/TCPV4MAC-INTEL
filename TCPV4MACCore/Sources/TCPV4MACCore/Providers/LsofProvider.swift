@@ -70,21 +70,28 @@ public struct LsofProvider: ConnectionProvider {
                 // warnings) to fill its pipe buffer before stdout closes,
                 // reading stdout first would block forever waiting for lsof
                 // to unblock on a full stderr pipe it can't write to yet.
+                // `DataBox` (a reference type) avoids Swift 5's "mutation of
+                // captured var in concurrently-executing code" diagnostic on
+                // these two locals — `group.wait()` below is still the
+                // actual synchronization point making the reads safe.
+                final class DataBox: @unchecked Sendable { var value = Data() }
                 let group = DispatchGroup()
-                var outData = Data()
-                var errData = Data()
+                let outBox = DataBox()
+                let errBox = DataBox()
                 group.enter()
                 DispatchQueue.global(qos: .userInitiated).async {
-                    outData = stdout.fileHandleForReading.readDataToEndOfFile()
+                    outBox.value = stdout.fileHandleForReading.readDataToEndOfFile()
                     group.leave()
                 }
                 group.enter()
                 DispatchQueue.global(qos: .userInitiated).async {
-                    errData = stderr.fileHandleForReading.readDataToEndOfFile()
+                    errBox.value = stderr.fileHandleForReading.readDataToEndOfFile()
                     group.leave()
                 }
                 group.wait()
                 process.waitUntilExit()
+                let outData = outBox.value
+                let errData = errBox.value
 
                 guard let text = String(data: outData, encoding: .utf8) else {
                     continuation.resume(throwing: ConnectionProviderError.decodingFailed)
