@@ -11,6 +11,14 @@ architecture differs.
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-09-07 — Ported from upstream
+
+### Added
+- Searchable Help window with a topic sidebar (what the app does, shortcuts,
+  toolbar customization, row colors, filters, columns/inspector, right-click
+  actions, export, admin mode, settings), replacing the single NSAlert-based
+  Help panel.
+
 ## [1.3.0] — 2026-08-25 — Ported from upstream
 
 ### Fixed
