@@ -16,6 +16,8 @@
 		6A8EAD5694FFBA060DEB0934 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63468F65DF06BB0D1DBDB618 /* AppSettings.swift */; };
 		72296C679B315E4F422C580F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39D58130CE7181FC24B3E2FE /* ContentView.swift */; };
 		1E10FFF398E12B7757136B65 /* CompatUnavailableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 520CB78C20B398F9BEA42001 /* CompatUnavailableView.swift */; };
+		DA7BD4701405DA665AF6EE6C /* HelpTopic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E0B9D2617A667BC661B1714 /* HelpTopic.swift */; };
+		8C86B9A0CEAEF03455EA1F97 /* HelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 426B0CF9CEE2AEAD8D8D3AF7 /* HelpView.swift */; };
 		5B087B025F7CAFAA83EC7C7B /* TCPV4MACToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B811F7D463240B6D9EB8041 /* TCPV4MACToolbar.swift */; };
 		78DE750CA04BB9ECA716601D /* ConnectionFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6F76FE85B4E0B84EF5038DE /* ConnectionFilter.swift */; };
 		79BAC9C47DB594B6F95F8249 /* SudoRelaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE24ACEEC0922F1258ABE78 /* SudoRelaunch.swift */; };
@@ -35,6 +37,8 @@
 		39D58130CE7181FC24B3E2FE /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		520CB78C20B398F9BEA42001 /* CompatUnavailableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompatUnavailableView.swift; sourceTree = "<group>"; };
 		7B811F7D463240B6D9EB8041 /* TCPV4MACToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TCPV4MACToolbar.swift; sourceTree = "<group>"; };
+		0E0B9D2617A667BC661B1714 /* HelpTopic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpTopic.swift; sourceTree = "<group>"; };
+		426B0CF9CEE2AEAD8D8D3AF7 /* HelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpView.swift; sourceTree = "<group>"; };
 		441AA8A10199428FDD758812 /* Connection+Display.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Connection+Display.swift"; sourceTree = "<group>"; };
 		4A7DA8C9F96010291C05BC02 /* ProcessDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessDetails.swift; sourceTree = "<group>"; };
 		528F80C70E42B478BDEE1D78 /* TCPV4MAC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TCPV4MAC.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -89,6 +93,8 @@
 				39D58130CE7181FC24B3E2FE /* ContentView.swift */,
 				520CB78C20B398F9BEA42001 /* CompatUnavailableView.swift */,
 				7B811F7D463240B6D9EB8041 /* TCPV4MACToolbar.swift */,
+				0E0B9D2617A667BC661B1714 /* HelpTopic.swift */,
+				426B0CF9CEE2AEAD8D8D3AF7 /* HelpView.swift */,
 				8760480881B268EBE018B2D9 /* DashboardView.swift */,
 				61BDD67DFA36FEE33B870684 /* InspectorView.swift */,
 				4A7DA8C9F96010291C05BC02 /* ProcessDetails.swift */,
@@ -223,6 +229,8 @@
 				72296C679B315E4F422C580F /* ContentView.swift in Sources */,
 				1E10FFF398E12B7757136B65 /* CompatUnavailableView.swift in Sources */,
 				5B087B025F7CAFAA83EC7C7B /* TCPV4MACToolbar.swift in Sources */,
+				DA7BD4701405DA665AF6EE6C /* HelpTopic.swift in Sources */,
+				8C86B9A0CEAEF03455EA1F97 /* HelpView.swift in Sources */,
 				38B4581E9E4E540403C08740 /* DashboardView.swift in Sources */,
 				954F8DB563BF57695240DDE2 /* InspectorView.swift in Sources */,
 				2CF28771DA7F7AE1C6D94515 /* ProcessDetails.swift in Sources */,

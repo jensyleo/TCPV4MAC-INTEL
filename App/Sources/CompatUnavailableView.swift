@@ -62,4 +62,13 @@ extension CompatUnavailableView where Label == SwiftUI.Label<Text, Image>, Descr
     init(_ title: String, systemImage: String, description: Text) {
         self.init(label: { Label(title, systemImage: systemImage) }, description: { description }, actions: { EmptyView() })
     }
+
+    /// Drop-in replacement for `ContentUnavailableView.search(text:)` (macOS 14+).
+    static func search(text: String) -> Self {
+        self.init(
+            "No results for “\(text)”",
+            systemImage: "magnifyingglass",
+            description: Text("Check the spelling or try a new search.")
+        )
+    }
 }

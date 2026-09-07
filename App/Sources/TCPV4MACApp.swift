@@ -49,7 +49,7 @@ struct TCPV4MACApp: App {
                 Button("About TCPV4MAC") { showAboutPanel() }
             }
             CommandGroup(replacing: .help) {
-                Button("TCPV4MAC Help") { showHelp() }
+                HelpMenuButton()
             }
             CommandMenu("Connections") {
                 Button("Refresh Now") { model.refreshNow() }
@@ -69,29 +69,26 @@ struct TCPV4MACApp: App {
         Settings {
             SettingsView(model: model)
         }
+
+        // `Window` (not `WindowGroup`): a single, unique window — opening
+        // "Help" again while it's already showing just brings it forward
+        // instead of spawning a second copy.
+        Window("TCPV4MAC Help", id: "help") {
+            HelpView()
+        }
     }
 }
 
-/// Concise technical help shown from the Help menu.
-@MainActor
-func showHelp() {
-    let alert = NSAlert()
-    alert.messageText = "How TCPV4MAC works"
-    alert.informativeText = """
-    TCPV4MAC lists every TCP/UDP socket on the system and the process that owns it \
-    (via lsof), refreshing on the interval you choose.
-
-    • It shows only your user's connections unless you choose “Run as Administrator”.
-    • Row colors: green = new · amber = changed · red = closing · blue = listening \
-    · purple = loopback · gray = root · orange = unsigned.
-    • CLOSED sockets linger while the owning app keeps the file descriptor open \
-    (e.g. browser connection pools); they disappear when the app releases them.
-    • Right-click the header to show/hide columns; right-click a row to copy or \
-    act on it (Reveal in Finder, Open Terminal, Kill Process).
-
-    Free software under the GNU GPL v3.0 — with no warranty.
-    """
-    alert.runModal()
+/// A small, standalone `View` (not a bare `Button` inline in `.commands`)
+/// purely so it can read `@Environment(\.openWindow)` — `CommandGroup`'s
+/// content is itself `@ViewBuilder`, so any real `View` works here, but the
+/// environment value isn't available directly inside `TCPV4MACApp`'s own
+/// `body` the way it is once inside a child view's own body.
+private struct HelpMenuButton: View {
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        Button("TCPV4MAC Help") { openWindow(id: "help") }
+    }
 }
 
 /// Standard About panel with a GPLv3 notice + license link in the credits.
