@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the Release app and packages it as dist/TCPV4MAC-v<version>.dmg and
-# dist/TCPV4MAC-v<version>.zip, then verifies both artifacts.
+# Builds the Release app and packages it as dist/TCPV4MAC-INTEL-v<version>.dmg and
+# dist/TCPV4MAC-INTEL-v<version>.zip, then verifies both artifacts.
 #
 #   Scripts/package-release.sh
 #
@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 VERSION=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"([^"]+)".*/\1/p' project.yml | head -1)
 [ -n "$VERSION" ] || { echo "error: MARKETING_VERSION not found in project.yml" >&2; exit 1; }
 
-echo "==> Building TCPV4MAC $VERSION (Release)"
+echo "==> Building TCPV4MAC-INTEL $VERSION (Release)"
 xcodebuild -scheme TCPV4MAC -configuration Release -derivedDataPath build clean build -quiet
 APP="build/Build/Products/Release/TCPV4MAC.app"
 [ -d "$APP" ] || { echo "error: $APP was not produced" >&2; exit 1; }
@@ -23,8 +23,8 @@ codesign --verify --deep --strict "$APP"
 
 OUT="dist"
 rm -rf "$OUT" && mkdir -p "$OUT"
-ZIP="$OUT/TCPV4MAC-v$VERSION.zip"
-DMG="$OUT/TCPV4MAC-v$VERSION.dmg"
+ZIP="$OUT/TCPV4MAC-INTEL-v$VERSION.zip"
+DMG="$OUT/TCPV4MAC-INTEL-v$VERSION.dmg"
 
 echo "==> Creating $ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
@@ -35,7 +35,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/TCPV4MAC.app"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "TCPV4MAC" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+hdiutil create -volname "TCPV4MAC-INTEL" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
 
 echo "==> Verifying $DMG"
 hdiutil verify "$DMG" >/dev/null
