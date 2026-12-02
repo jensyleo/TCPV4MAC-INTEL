@@ -29,6 +29,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.showProcessIcons) private var showProcessIcons = true
     @AppStorage(SettingsKey.autoRefreshOnLaunch) private var autoRefreshOnLaunch = true
     @AppStorage(SettingsKey.preferredTerminal) private var preferredTerminal = ""
+    @AppStorage(SettingsKey.resolveHostnames) private var resolveHostnames = false
 
     var body: some View {
         Form {
@@ -50,6 +51,15 @@ struct SettingsView: View {
                 Toggle("Show process icons", isOn: $showProcessIcons)
             }
 
+            Section("Network") {
+                Toggle("Resolve remote hostnames (reverse DNS)", isOn: $resolveHostnames)
+                    .onChange(of: resolveHostnames) { enabled in
+                        model.setColumn(ConnectionsViewModel.remoteHostColumnID, hidden: !enabled)
+                    }
+                Text("Looks up the name of each remote IP through the system DNS resolver and fills the Remote Host column. Off by default: every lookup is a DNS request that leaves this Mac. Addresses on your own network (private, link-local, loopback) are never looked up.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             Section("Terminal") {
                 Picker("Open Terminal in", selection: $preferredTerminal) {
                     Text("Ask each time").tag("")
@@ -63,7 +73,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 420)
+        .frame(width: 420, height: 560)
         .navigationTitle("Settings")
     }
 }

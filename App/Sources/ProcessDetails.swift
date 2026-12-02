@@ -30,6 +30,8 @@ struct ProcessDetails {
     let metrics: ProcessMetrics
     let cpuPercent: Double?
     let connectionCount: Int
+    /// Reverse-DNS name of the remote address (only when hostname resolution is on).
+    let remoteHost: String?
 
     var memoryText: String {
         guard let bytes = metrics.residentBytes else { return "—" }

@@ -63,12 +63,19 @@ struct TCPV4MACApp: App {
                     showInspector.toggle()
                 }
                 .keyboardShortcut("i", modifiers: [.command, .option])
+                EventLogMenuButton()
             }
         }
 
         Settings {
             SettingsView(model: model)
         }
+
+        // Connection event log: a single, unique window as well.
+        Window("Connection Event Log", id: "events") {
+            EventLogView(model: model)
+        }
+        .defaultSize(width: 1120, height: 560)
 
         // `Window` (not `WindowGroup`): a single, unique window — opening
         // "Help" again while it's already showing just brings it forward
@@ -84,6 +91,14 @@ struct TCPV4MACApp: App {
 /// content is itself `@ViewBuilder`, so any real `View` works here, but the
 /// environment value isn't available directly inside `TCPV4MACApp`'s own
 /// `body` the way it is once inside a child view's own body.
+private struct EventLogMenuButton: View {
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        Button("Show Event Log") { openWindow(id: "events") }
+            .keyboardShortcut("l", modifiers: [.command, .option])
+    }
+}
+
 private struct HelpMenuButton: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {

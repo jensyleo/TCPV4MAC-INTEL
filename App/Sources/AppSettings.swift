@@ -27,6 +27,8 @@ enum SettingsKey {
     static let autoRefreshOnLaunch = "autoRefreshOnLaunch"
     /// Preferred terminal bundle id; "" (empty) = ask each time (show submenu).
     static let preferredTerminal = "preferredTerminal"
+    /// Opt-in reverse DNS for remote addresses (each lookup is a DNS request).
+    static let resolveHostnames = "resolveRemoteHostnames"
 }
 
 /// App appearance override.

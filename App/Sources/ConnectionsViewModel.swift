@@ -71,17 +71,73 @@ final class ConnectionsViewModel: ObservableObject {
 
     func isColumnHidden(_ id: String) -> Bool { hiddenColumns.contains(id) }
 
+    static let remoteHostColumnID = "remoteHost"
+    private static let remoteHostSeededKey = "TCPV4MAC.remoteHostColumnSeeded"
+
+    /// True when "Show All Columns" would actually reveal something.
+    var hasHiddenColumns: Bool {
+        hiddenColumns.subtracting(resolveHostnamesEnabled ? [] : [Self.remoteHostColumnID]).isEmpty == false
+    }
+
     func setColumn(_ id: String, hidden: Bool) {
         if hidden { hiddenColumns.insert(id) } else { hiddenColumns.remove(id) }
         UserDefaults.standard.set(Array(hiddenColumns), forKey: Self.hiddenColumnsKey)
     }
 
     func showAllColumns() {
-        hiddenColumns = []
-        UserDefaults.standard.set([String](), forKey: Self.hiddenColumnsKey)
+        // "Remote Host" stays hidden while reverse DNS is off — showing it would
+        // be a column of dashes.
+        hiddenColumns = resolveHostnamesEnabled ? [] : [Self.remoteHostColumnID]
+        UserDefaults.standard.set(Array(hiddenColumns), forKey: Self.hiddenColumnsKey)
     }
 
     @Published private(set) var isPaused = false
+
+    // MARK: Event log (in-memory history of added / removed / modified connections)
+
+    @Published private(set) var eventLog = ConnectionEventLog(capacity: 5000)
+
+    func clearEventLog() { eventLog.removeAll() }
+
+    // MARK: Reverse DNS (opt-in — see `SettingsKey.resolveHostnames`)
+
+    private let resolver = ReverseDNSResolver()
+    private var hostnames: [String: String] = [:]
+    /// Addresses already handed to the resolver this session (hit or miss), so a
+    /// failed lookup isn't re-requested on every refresh tick.
+    private var lookedUp: Set<String> = []
+    /// Bumped whenever the set of known hostnames changes. The AppKit table sits
+    /// outside SwiftUI's dependency tracking, so the view passes this value down
+    /// to force a reload.
+    @Published private(set) var hostnameRevision = 0
+
+    var resolveHostnamesEnabled: Bool { UserDefaults.standard.bool(forKey: SettingsKey.resolveHostnames) }
+
+    func hostname(for c: Connection) -> String? { c.remoteIP.flatMap { hostnames[$0] } }
+
+    private func updateHostnames(for current: [Connection]) {
+        guard resolveHostnamesEnabled else {
+            if !hostnames.isEmpty || !lookedUp.isEmpty {
+                hostnames = [:]; lookedUp = []; hostnameRevision += 1
+            }
+            return
+        }
+        let live = Set(current.compactMap(\.remoteIP))
+        let pruned = hostnames.pruned(keeping: live)
+        if pruned.count != hostnames.count { hostnames = pruned; hostnameRevision += 1 }
+        lookedUp.formIntersection(live)
+
+        for ip in live.subtracting(lookedUp) {
+            lookedUp.insert(ip)
+            Task { [resolver] in
+                guard let name = await resolver.hostname(for: ip) else { return }
+                // The address may have left the snapshot while the lookup ran.
+                guard self.lookedUp.contains(ip) else { return }
+                self.hostnames[ip] = name
+                self.hostnameRevision += 1
+            }
+        }
+    }
 
     /// Details for the single selected connection (nil when 0 or >1 selected).
     @Published private(set) var selectedDetails: ProcessDetails?
@@ -117,6 +173,12 @@ final class ConnectionsViewModel: ObservableObject {
         self.engine = RefreshEngine(repository: repository, interval: savedInterval)
         self.filter = ConnectionFilter.loadFromDefaults()
         self.hiddenColumns = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenColumnsKey) ?? [])
+        // First launch with the "Remote Host" column: start hidden (reverse DNS is opt-in).
+        if !UserDefaults.standard.bool(forKey: Self.remoteHostSeededKey) {
+            hiddenColumns.insert(Self.remoteHostColumnID)
+            UserDefaults.standard.set(Array(hiddenColumns), forKey: Self.hiddenColumnsKey)
+            UserDefaults.standard.set(true, forKey: Self.remoteHostSeededKey)
+        }
     }
 
     /// Connections shown in the table: current snapshot + recently-removed
@@ -197,9 +259,12 @@ final class ConnectionsViewModel: ObservableObject {
                         modified: diff.modified.map(\.connection.id)
                     )
                     self.updateGhosts(removed: diff.removed.map(\.connection), current: diff.current)
+                    // The first snapshot would log every existing connection as "added".
+                    if !firstSnapshot { self.eventLog.record(diff.events) }
                     self.refreshMetrics(for: diff.current)
                     self.connections = diff.current
                     self.warmSignatures(for: diff.current)
+                    self.updateHostnames(for: diff.current)
                     self.lastError = nil
                     self.lastUpdated = Date()
                     self.refreshCount += 1
@@ -311,7 +376,8 @@ final class ConnectionsViewModel: ObservableObject {
             signature: signature(for: connection),
             metrics: metricsByPID[connection.pid] ?? enricher.metrics(forPID: connection.pid),
             cpuPercent: cpuByPID[connection.pid],
-            connectionCount: connections.filter { $0.pid == connection.pid }.count
+            connectionCount: connections.filter { $0.pid == connection.pid }.count,
+            remoteHost: hostname(for: connection)
         )
     }
 
@@ -345,7 +411,7 @@ final class ConnectionsViewModel: ObservableObject {
         // session, and `enricher`'s pid-keyed cache would go stale for a
         // reused pid.
         let paths = Set(current.compactMap(\.executablePath))
-        signatureCache = signatureCache.filter { paths.contains($0.key) }
+        signatureCache = signatureCache.pruned(keeping: paths)
         enricher.prune(livePIDs: pids, livePaths: paths)
     }
 
@@ -369,7 +435,7 @@ final class ConnectionsViewModel: ObservableObject {
                        "Local Address", "Local Port", "Remote Address", "Remote Port",
                        "CPU %", "Memory (bytes)", "Threads", "Arch", "Signature",
                        "Bundle ID", "Executable", "Duration"]
-        var lines = [headers.map(Self.csvEscape).joined(separator: ",")]
+        var lines = [CSV.row(headers)]
         for c in connections {
             var fields: [String] = []
             fields.append(c.processName)
@@ -390,21 +456,9 @@ final class ConnectionsViewModel: ObservableObject {
             fields.append(bundleID(for: c) ?? "")
             fields.append(c.executablePath ?? "")
             fields.append(durationText(for: c))
-            lines.append(fields.map(Self.csvEscape).joined(separator: ","))
+            lines.append(CSV.row(fields))
         }
         return lines.joined(separator: "\n") + "\n"
-    }
-
-    // See the identical guard in `ConnectionsTable.csvEscape` — neutralizes
-    // CSV/formula injection (CWE-1236) from attacker-influenceable fields
-    // like a process or user name.
-    private static func csvEscape(_ s: String) -> String {
-        var s = s
-        if let first = s.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) {
-            s = "'" + s
-        }
-        guard s.contains(",") || s.contains("\"") || s.contains("\n") else { return s }
-        return "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
     // MARK: Row status (color)

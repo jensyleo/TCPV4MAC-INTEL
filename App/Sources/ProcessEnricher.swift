@@ -20,6 +20,7 @@
 
 import AppKit
 import Security
+import TCPV4MACCore
 #if canImport(Darwin)
 import Darwin
 #endif
@@ -82,8 +83,8 @@ final class ProcessEnricher {
     /// caches would otherwise grow for the app's entire (intentionally
     /// long-running) session. Call once per refresh tick with the live set.
     func prune(livePIDs: Set<Int>, livePaths: Set<String>) {
-        bundleIDCache = bundleIDCache.filter { livePIDs.contains($0.key) }
-        iconCache = iconCache.filter { livePaths.contains($0.key) }
+        bundleIDCache = bundleIDCache.pruned(keeping: livePIDs)
+        iconCache = iconCache.pruned(keeping: livePaths)
     }
 
     func architecture(forPID pid: Int) -> String? {

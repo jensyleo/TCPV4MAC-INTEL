@@ -68,30 +68,12 @@ public struct LsofProvider: ConnectionProvider {
                 // Drain stdout and stderr concurrently, not sequentially: if
                 // lsof writes enough to stderr (e.g. many permission-denied
                 // warnings) to fill its pipe buffer before stdout closes,
-                // reading stdout first would block forever waiting for lsof
-                // to unblock on a full stderr pipe it can't write to yet.
-                // `DataBox` (a reference type) avoids Swift 5's "mutation of
-                // captured var in concurrently-executing code" diagnostic on
-                // these two locals — `group.wait()` below is still the
-                // actual synchronization point making the reads safe.
-                final class DataBox: @unchecked Sendable { var value = Data() }
-                let group = DispatchGroup()
-                let outBox = DataBox()
-                let errBox = DataBox()
-                group.enter()
-                DispatchQueue.global(qos: .userInitiated).async {
-                    outBox.value = stdout.fileHandleForReading.readDataToEndOfFile()
-                    group.leave()
-                }
-                group.enter()
-                DispatchQueue.global(qos: .userInitiated).async {
-                    errBox.value = stderr.fileHandleForReading.readDataToEndOfFile()
-                    group.leave()
-                }
-                group.wait()
+                // reading stdout first would block forever.
+                let outReader = PipeReader(stdout.fileHandleForReading)
+                let errReader = PipeReader(stderr.fileHandleForReading)
+                let outData = outReader.finish()
+                let errData = errReader.finish()
                 process.waitUntilExit()
-                let outData = outBox.value
-                let errData = errBox.value
 
                 guard let text = String(data: outData, encoding: .utf8) else {
                     continuation.resume(throwing: ConnectionProviderError.decodingFailed)

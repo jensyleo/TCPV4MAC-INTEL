@@ -36,6 +36,9 @@ struct ConnectionsTable: NSViewRepresentable {
     var resetToken: Int = 0
     /// When false, the icon column shows a neutral placeholder instead of icons.
     var showIcons: Bool = true
+    /// Bumped when reverse-DNS results change, so a paused table still reloads
+    /// (the AppKit cells read hostnames outside SwiftUI's dependency tracking).
+    var hostnameRevision: Int = 0
 
     /// Column descriptors (id, title, width, numeric sort, monospaced).
     struct Col { let id: String; let title: String; let width: CGFloat; let numeric: Bool; let mono: Bool }
@@ -50,6 +53,7 @@ struct ConnectionsTable: NSViewRepresentable {
         Col(id: "localPort",     title: "Local Port",     width: 74,  numeric: true,  mono: true),
         Col(id: "remoteAddress", title: "Remote Address", width: 130, numeric: false, mono: true),
         Col(id: "remotePort",    title: "Remote Port",    width: 82,  numeric: true,  mono: true),
+        Col(id: "remoteHost",    title: "Remote Host",    width: 200, numeric: false, mono: false),
         Col(id: "cpu",           title: "CPU",            width: 62,  numeric: true,  mono: true),
         Col(id: "memory",        title: "Memory",         width: 84,  numeric: true,  mono: true),
         Col(id: "threads",       title: "Threads",        width: 66,  numeric: true,  mono: true),
@@ -165,7 +169,7 @@ struct ConnectionsTable: NSViewRepresentable {
             parent.model.showAllColumns()   // clear hidden state (model is source of truth)
             for col in ConnectionsTable.columns {
                 if let column = table.tableColumn(withIdentifier: .init(col.id)) {
-                    column.isHidden = false
+                    column.isHidden = parent.model.isColumnHidden(col.id)
                     column.width = col.width
                 }
             }
@@ -184,14 +188,28 @@ struct ConnectionsTable: NSViewRepresentable {
             guard let table = tableView else { return }
             // Column visibility is model-driven (single source of truth).
             for column in table.tableColumns {
-                let hidden = parent.model.isColumnHidden(column.identifier.rawValue)
-                if column.isHidden != hidden { column.isHidden = hidden }
+                let id = column.identifier.rawValue
+                let hidden = parent.model.isColumnHidden(id)
+                if column.isHidden != hidden {
+                    column.isHidden = hidden
+                    if !hidden, id == ConnectionsViewModel.remoteHostColumnID { placeRemoteHostColumn(in: table) }
+                }
             }
             table.reloadData()
             isProgrammaticSelection = true
             let indexes = IndexSet(sorted.indices.filter { selection.contains(sorted[$0].id) })
             table.selectRowIndexes(indexes, byExtendingSelection: false)
             isProgrammaticSelection = false
+        }
+
+        /// A column unknown to a previously saved layout is appended at the far
+        /// end, out of sight; when "Remote Host" is shown, bring it next to the
+        /// address it describes.
+        private func placeRemoteHostColumn(in table: NSTableView) {
+            let from = table.column(withIdentifier: .init(ConnectionsViewModel.remoteHostColumnID))
+            let anchor = table.column(withIdentifier: .init("remoteAddress"))
+            guard from >= 0, anchor >= 0, from != anchor + 1 else { return }
+            table.moveColumn(from, toColumn: from > anchor ? anchor + 1 : anchor)
         }
 
         // MARK: Data source
@@ -257,6 +275,7 @@ struct ConnectionsTable: NSViewRepresentable {
             case "localPort": return "\(c.localPort)"
             case "remoteAddress": return c.remoteIP ?? "—"
             case "remotePort": return c.remotePort.map(String.init) ?? "—"
+            case "remoteHost": return parent.model.hostname(for: c) ?? "—"
             case "cpu": return parent.model.cpuText(for: c)
             case "memory": return parent.model.memoryText(for: c)
             case "threads": return parent.model.threadsText(for: c)
@@ -364,12 +383,19 @@ struct ConnectionsTable: NSViewRepresentable {
             if contextTargets.contains(where: { $0.remoteIP != nil }) {
                 add("Copy Remote Address", #selector(copyRemoteAddress))
             }
+            if contextTargets.contains(where: { parent.model.hostname(for: $0) != nil }) {
+                add("Copy Remote Host", #selector(copyRemoteHost))
+            }
             add("Copy PID", #selector(copyPID))
             if parent.model.bundleID(for: first) != nil {
                 add("Copy Bundle ID", #selector(copyBundleID))
             }
             if first.executablePath != nil {
                 add("Copy Executable Path", #selector(copyExecutablePath))
+            }
+            if contextTargets.contains(where: { $0.remoteIP.flatMap(IPAddressParser.parse) != nil }) {
+                menu.addItem(.separator())
+                add("Whois Remote Address…", #selector(whoisRemoteAddress))
             }
             if first.executablePath != nil {
                 menu.addItem(.separator())
@@ -426,7 +452,7 @@ struct ConnectionsTable: NSViewRepresentable {
 
         @objc private func showAllColumnsMenu() {
             parent.model.showAllColumns()
-            tableView?.tableColumns.forEach { $0.isHidden = false }
+            tableView?.tableColumns.forEach { $0.isHidden = parent.model.isColumnHidden($0.identifier.rawValue) }
         }
 
         @objc private func copyRowFromMenu() { copyRows(contextTargets) }
@@ -438,8 +464,8 @@ struct ConnectionsTable: NSViewRepresentable {
 
         @objc private func copyCSVFromMenu() {
             let cols = ConnectionsTable.columns.filter { $0.id != "icon" }
-            let header = cols.map { Self.csvEscape($0.title) }.joined(separator: ",")
-            let rows = contextTargets.map { c in cols.map { Self.csvEscape(cellText(c, $0.id)) }.joined(separator: ",") }
+            let header = CSV.row(cols.map(\.title))
+            let rows = contextTargets.map { c in CSV.row(cols.map { cellText(c, $0.id) }) }
             copyToPasteboard(([header] + rows).joined(separator: "\n"))
         }
 
@@ -452,20 +478,6 @@ struct ConnectionsTable: NSViewRepresentable {
                let text = String(data: data, encoding: .utf8) {
                 copyToPasteboard(text)
             }
-        }
-
-        // A process/user name is attacker-influenceable (any process can set its
-        // own name) and this CSV is meant to be opened in Excel/Numbers — a name
-        // starting with `=`, `+`, `-`, `@`, tab, or CR would otherwise be
-        // interpreted as a formula there (CWE-1236). Prefixing with `'` neutralizes
-        // that while staying valid, readable CSV.
-        private static func csvEscape(_ s: String) -> String {
-            var s = s
-            if let first = s.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) {
-                s = "'" + s
-            }
-            guard s.contains(",") || s.contains("\"") || s.contains("\n") else { return s }
-            return "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
 
         /// Double-click a row → reveal the inspector (which follows the selection).
@@ -485,6 +497,13 @@ struct ConnectionsTable: NSViewRepresentable {
         }
         @objc private func copyRemoteAddress() {
             copyToPasteboard(contextTargets.compactMap { c in c.remoteIP.map { "\($0):\(c.remotePort ?? 0)" } }.joined(separator: "\n"))
+        }
+        @objc private func copyRemoteHost() {
+            copyToPasteboard(contextTargets.compactMap { parent.model.hostname(for: $0) }.joined(separator: "\n"))
+        }
+        @objc private func whoisRemoteAddress() {
+            guard let address = contextTargets.lazy.compactMap({ $0.remoteIP.flatMap(IPAddressParser.parse)?.address }).first else { return }
+            WhoisWindowController.show(address: address)
         }
         @objc private func copyPID() {
             copyToPasteboard(contextTargets.map { "\($0.pid)" }.joined(separator: "\n"))

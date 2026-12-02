@@ -20,6 +20,7 @@
 
 import AppKit
 import SwiftUI
+import TCPV4MACCore
 
 /// A plain `NSMenuItem` that carries its own action as a closure instead of
 /// a target/selector pair, so `TCPV4MACToolbarController` can build menus
@@ -116,17 +117,6 @@ final class TCPV4MACToolbarController: NSObject, NSToolbarDelegate {
         UserDefaults.standard.set(ids, forKey: Self.orderDefaultsKey)
     }
 
-    /// The saved order, with any ids it doesn't mention (new actions added
-    /// since the user last reordered) appended at the end in their normal
-    /// declared order, and any ids it mentions that no longer exist dropped.
-    private func mergedOrder(current: [String], saved: [String]?) -> [String] {
-        guard let saved else { return current }
-        let currentSet = Set(current)
-        let kept = saved.filter { currentSet.contains($0) }
-        let newOnes = current.filter { !saved.contains($0) }
-        return kept + newOnes
-    }
-
     func install(on window: NSWindow, search: SearchFieldCoordinator, actions: [ToolbarAction]) {
         searchCoordinator = search
         if let existing = window.toolbar, existing.identifier == Self.toolbarIdentifier {
@@ -138,7 +128,7 @@ final class TCPV4MACToolbarController: NSObject, NSToolbarDelegate {
         // (queried once, right as the toolbar first builds its items) reads
         // `orderedIDs`, so this is the only point where a restored order
         // actually takes effect.
-        orderedIDs = mergedOrder(current: actions.map(\.id), saved: loadSavedOrder())
+        orderedIDs = IDOrder.merged(current: actions.map(\.id), saved: loadSavedOrder())
         for action in actions { actionsByID[action.id] = action }
 
         let toolbar = NSToolbar(identifier: Self.toolbarIdentifier)

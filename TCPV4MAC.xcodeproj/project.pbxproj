@@ -31,6 +31,8 @@
 		E75EDA439872BC79E56AAAE1 /* ConnectionsTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6246612C819F0E9CAB441C42 /* ConnectionsTable.swift */; };
 		F0C5AF499A80E515AA51A961 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0DCB8C9FC97F93A5DD36D8 /* SettingsView.swift */; };
 		FBE447FC44B2F63D32FD5FAC /* AdminPasswordSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2A00C082E16AD2B014E750 /* AdminPasswordSheet.swift */; };
+		A2F62539C896757B74297112 /* EventLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADC801B3FA3FEDF300B09B5D /* EventLogView.swift */; };
+		FD8D4926E7C586B4776B213F /* WhoisWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29FB8A44D3FD77491FB3E70E /* WhoisWindow.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -59,6 +61,8 @@
 		E3BB95ACCA7563F3B9C3D2A7 /* ProcessEnricher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessEnricher.swift; sourceTree = "<group>"; };
 		F60FA7A1AACD727C5AAAE19A /* Uninstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Uninstaller.swift; sourceTree = "<group>"; };
 		FC0DCB8C9FC97F93A5DD36D8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		ADC801B3FA3FEDF300B09B5D /* EventLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventLogView.swift; sourceTree = "<group>"; };
+		29FB8A44D3FD77491FB3E70E /* WhoisWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhoisWindow.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -94,6 +98,8 @@
 				520CB78C20B398F9BEA42001 /* CompatUnavailableView.swift */,
 				7B811F7D463240B6D9EB8041 /* TCPV4MACToolbar.swift */,
 				0E0B9D2617A667BC661B1714 /* HelpTopic.swift */,
+				29FB8A44D3FD77491FB3E70E /* WhoisWindow.swift */,
+				ADC801B3FA3FEDF300B09B5D /* EventLogView.swift */,
 				426B0CF9CEE2AEAD8D8D3AF7 /* HelpView.swift */,
 				8760480881B268EBE018B2D9 /* DashboardView.swift */,
 				61BDD67DFA36FEE33B870684 /* InspectorView.swift */,
@@ -230,6 +236,8 @@
 				1E10FFF398E12B7757136B65 /* CompatUnavailableView.swift in Sources */,
 				5B087B025F7CAFAA83EC7C7B /* TCPV4MACToolbar.swift in Sources */,
 				DA7BD4701405DA665AF6EE6C /* HelpTopic.swift in Sources */,
+				FD8D4926E7C586B4776B213F /* WhoisWindow.swift in Sources */,
+				A2F62539C896757B74297112 /* EventLogView.swift in Sources */,
 				8C86B9A0CEAEF03455EA1F97 /* HelpView.swift in Sources */,
 				38B4581E9E4E540403C08740 /* DashboardView.swift in Sources */,
 				954F8DB563BF57695240DDE2 /* InspectorView.swift in Sources */,
@@ -374,7 +382,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -386,7 +394,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jensyleo.tcpv4mac;
 				PRODUCT_NAME = TCPV4MAC;
 				SDKROOT = macosx;
@@ -401,7 +409,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -413,7 +421,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jensyleo.tcpv4mac;
 				PRODUCT_NAME = TCPV4MAC;
 				SDKROOT = macosx;

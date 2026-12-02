@@ -69,6 +69,7 @@ enum HelpLibrary {
                 .init(term: "⌘R", detail: "Refresh the connection list immediately, without waiting for the next auto-refresh tick."),
                 .init(term: "⌘⇧P", detail: "Pause or resume auto-refresh."),
                 .init(term: "⌘⌥I", detail: "Show or hide the inspector."),
+                .init(term: "⌘⌥L", detail: "Open the connection event log."),
             ]),
             HelpSection(heading: "Window & selection", rows: [
                 .init(term: "⌘C", detail: "Copy the selected row(s) as tab-separated text."),
@@ -91,6 +92,7 @@ enum HelpLibrary {
                 .init(term: "Columns", detail: "Shows or hides individual table columns, or restores the default view."),
                 .init(term: "Clear", detail: "Clears the current search text and any active filters."),
                 .init(term: "Export", detail: "Saves every current connection to a CSV file."),
+                .init(term: "Events", detail: "Opens the connection event log — see \"Event log\"."),
                 .init(term: "Legend", detail: "Shows the row-color legend."),
                 .init(term: "More (⋯)", detail: "Run as Administrator…, Uninstall TCPV4MAC…"),
             ]),
@@ -121,16 +123,50 @@ enum HelpLibrary {
         HelpTopic(id: "columns-inspector", title: "Columns & the inspector", symbol: "tablecells", sections: [
             HelpSection(paragraphs: [
                 "Right-click any column header, or use the toolbar's Columns menu, to show or hide individual columns. \"Columns → Restore Default View\" resets column order, width, visibility, and sort back to their defaults in one step.",
-                "The inspector (⌘⌥I) shows full detail for the selected process — icon, bundle id, PID/PPID, user, architecture, code signature, executable path, CPU%, memory, thread count, and its number of open connections.",
+                "The inspector (⌘⌥I) shows full detail for the selected process — icon, bundle id, PID/PPID, user, architecture, code signature, executable path, CPU%, memory, thread count, and its number of open connections. When hostname resolution is on, it also shows the remote host of the selected connection.",
+                "The \"Remote Host\" column stays hidden until \"Resolve remote hostnames\" is turned on in Settings.",
             ]),
         ]),
         HelpTopic(id: "context-menu", title: "Right-click actions", symbol: "cursorarrow.click", sections: [
             HelpSection(rows: [
                 .init(term: "Copy Cell / Copy Row", detail: "Copies just the clicked cell, or the full selected row(s) as tab-separated text."),
                 .init(term: "Copy as → CSV / JSON", detail: "Copies the selected row(s) in that format instead of plain tab-separated text."),
+                .init(term: "Copy Remote Host", detail: "Copies the reverse-DNS name of the remote address. Shown only when hostname resolution is on and a name was found."),
+                .init(term: "Whois Remote Address…", detail: "Opens a window with the whois record of the remote IP — see \"Hostnames & whois\"."),
                 .init(term: "Reveal in Finder", detail: "Jumps straight to the owning process's executable on disk."),
                 .init(term: "Open Terminal Here", detail: "Opens a terminal at the executable's location — the specific app used is configurable in Settings."),
                 .init(term: "Kill Process", detail: "Sends SIGTERM to every process backing the selected row(s), after confirmation. A permission failure (another user's process, while not running as Administrator) shows an alert explaining why instead of silently doing nothing."),
+            ]),
+        ]),
+        HelpTopic(id: "event-log", title: "Event log", symbol: "list.bullet.rectangle", sections: [
+            HelpSection(paragraphs: [
+                "The event log (⌘⌥L, or the toolbar's Events button) lists every connection that appeared, changed state, or closed while TCPV4MAC has been running — the history the live table only shows as a brief color flash.",
+                "It lives in memory only: it keeps the latest 5,000 events, nothing is written to disk, and it is cleared when the app quits. The connections that already exist when the app starts are not logged as new.",
+            ]),
+            HelpSection(heading: "Reading the log", rows: [
+                .init(term: "Added", detail: "A connection that was not in the previous refresh.", note: "Green"),
+                .init(term: "Changed", detail: "A connection whose state changed. The State column shows the transition, for example SYN_SENT → ESTABLISHED.", note: "Amber"),
+                .init(term: "Removed", detail: "A connection that is gone in the latest refresh.", note: "Red"),
+            ]),
+            HelpSection(heading: "Tools", rows: [
+                .init(term: "All / Added / Removed / Changed", detail: "Narrows the list to one kind of event."),
+                .init(term: "Filter events", detail: "Matches process, PID, user, protocol, addresses, ports, and state."),
+                .init(term: "Export", detail: "Saves the events currently shown to a CSV file, oldest first."),
+                .init(term: "Clear", detail: "Empties the log."),
+            ]),
+            HelpSection(paragraphs: [
+                "Events are detected between refreshes, so a connection that opens and closes entirely within one refresh interval is never seen. Shorten the interval in the toolbar to catch more.",
+            ]),
+        ]),
+        HelpTopic(id: "hostnames-whois", title: "Hostnames & whois", symbol: "globe", sections: [
+            HelpSection(heading: "Remote hostnames (reverse DNS)", paragraphs: [
+                "Turn on \"Resolve remote hostnames\" in Settings to fill the Remote Host column with the DNS name of each remote IP. It is off by default because every lookup is a DNS request that leaves this Mac, through whichever resolver the system uses.",
+                "Lookups run in the background and never slow the table down. Results are cached, failed lookups are not retried on every refresh, and only addresses currently in the list are kept. Many addresses simply have no reverse name — those rows keep showing a dash.",
+                "Addresses on your own network — private ranges such as 192.168.x.x and 10.x.x.x, link-local, loopback, and multicast — are never looked up. That keeps those queries off the network and means macOS never asks TCPV4MAC for Local Network access.",
+            ]),
+            HelpSection(heading: "Whois", paragraphs: [
+                "Right-click a connection and choose \"Whois Remote Address…\" to see who an address belongs to. TCPV4MAC runs the system whois tool for that one IP address and shows its output in a window you can copy from.",
+                "Only the IP address is sent, to the servers whois contacts. The address is checked to be a plain IP literal before anything runs, and a lookup that hangs is stopped after 15 seconds.",
             ]),
         ]),
         HelpTopic(id: "export", title: "Exporting connections", symbol: "square.and.arrow.up", sections: [
@@ -150,6 +186,7 @@ enum HelpLibrary {
                 .init(term: "Auto-refresh interval", detail: "How often the list refreshes automatically — persists across launches."),
                 .init(term: "Auto-refresh on launch", detail: "Whether the app starts already refreshing, or paused."),
                 .init(term: "Show process icons", detail: "Toggles the process icon column."),
+                .init(term: "Resolve remote hostnames", detail: "Looks up the name of each remote IP through the system DNS resolver and fills the Remote Host column.", note: "Off by default"),
                 .init(term: "Preferred terminal", detail: "Which terminal app \"Open Terminal Here\" uses."),
             ]),
         ]),

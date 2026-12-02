@@ -75,6 +75,7 @@ struct InspectorView: View {
                     row("State", d.connection.state?.displayName ?? "—")
                     row("Local", "\(d.connection.localIP):\(d.connection.localPort)", mono: true)
                     row("Remote", d.connection.remoteIP.map { "\($0):\(d.connection.remotePort ?? 0)" } ?? "—", mono: true)
+                    if let host = d.remoteHost { row("Remote host", host, mono: true) }
                 }
             }
             .padding(14)

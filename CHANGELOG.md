@@ -11,6 +11,24 @@ architecture differs.
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-01 — Ported from upstream
+
+### Added
+- **Connection event log** (⌘⌥L, toolbar Events button, or Connections ▸ Show Event Log): in-memory history of connections that appeared, changed state, or closed; filter, search, export to CSV, clear. Keeps the latest 5,000 events.
+- **Remote hostnames**: opt-in reverse DNS (Settings ▸ Network, off by default) with a Remote Host column, inspector row, and Copy Remote Host. Local-network addresses are never looked up.
+- **Whois**: "Whois Remote Address…" in the right-click menu (validated IP literal, no shell, 15 s timeout, output cap).
+- Help topics for the event log, hostnames, and whois; `Scripts/package-release.sh` (.dmg + .zip).
+
+### Changed
+- CSV escaping, toolbar order reconciliation, and per-PID cache pruning now live in `TCPV4MACCore` as unit-tested implementations (core suite: 29 → 76 tests). A carriage return inside a CSV field is now quoted (RFC 4180).
+- `SECURITY.md` replaced with upstream's rewrite (private reporting, supported versions, security model).
+
+### Fixed
+- `lsof` pipe draining now uses upstream's dedicated `PipeReader` (with a regression test), replacing this fork's `DataBox` workaround from 1.3.0.
+
+### Fork adaptations (macOS 13 / Swift 5)
+- `ContentUnavailableView` → `CompatUnavailableView`; two-parameter `onChange` → one-parameter; `eventLog` and `hostnameRevision` are `@Published` on the `ObservableObject` view model; manual side-panel inspector kept instead of `.inspector()`.
+
 ## [1.4.0] — 2026-09-07 — Ported from upstream
 
 ### Added
